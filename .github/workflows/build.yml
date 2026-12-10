@@ -1,0 +1,49 @@
+name: Build DYMetaStyle (Roothide DEB)
+
+on:
+  push:
+    branches: [ "main", "master" ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Compile DYMetaStyle.dylib (ARM64 iOS 14.0+)
+        run: |
+          mkdir -p build
+          xcrun -sdk iphoneos clang \
+            -arch arm64 \
+            -mios-version-min=14.0 \
+            -shared \
+            -fobjc-arc \
+            -O2 \
+            -Wall \
+            -framework Foundation \
+            -framework UIKit \
+            -install_name @loader_path/.jbroot/Library/MobileSubstrate/DynamicLibraries/DYMetaStyle.dylib \
+            -Wl,-rpath,@loader_path/.jbroot/Library/Frameworks \
+            -Wl,-rpath,@loader_path/.jbroot/usr/lib \
+            -o build/DYMetaStyle.dylib \
+            DYMetaStyle.m
+          strip -x build/DYMetaStyle.dylib
+          codesign -f -s - build/DYMetaStyle.dylib
+          file build/DYMetaStyle.dylib
+          otool -L build/DYMetaStyle.dylib
+
+      - name: Package Roothide DEB
+        run: |
+          python3 build_deb.py
+          ls -lh build/
+
+      - name: Upload Roothide DEB & Dylib Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: DYMetaStyle-roothide-deb
+          path: |
+            build/*.deb
+            build/*.dylib
